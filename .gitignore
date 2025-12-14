@@ -134,3 +134,19 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+# Docker
+*.log
+docker-data/
+.env
+.env.*
+
+# Next.js
+.next/
+out/
+
+# NestJS
+dist/
+
+# OS
+.DS_Store
+Thumbs.db
