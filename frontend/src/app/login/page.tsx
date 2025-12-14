@@ -1,37 +1,52 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { api } from '../../lib/api';
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 
-export default function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [msg, setMsg] = useState('');
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
-  async function submit() {
-    setMsg('');
+export default function LoginPage() {
+  const r = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+
     try {
-      const res = await api('/auth/login', {
-        method: 'POST',
+      const res = await fetch(`${API_URL}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      localStorage.setItem('token', res.token);
-      setMsg('OK. Token zapisany. Wejdź na /');
+
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("email", data.email || email);
+      r.push("/");
     } catch (e: any) {
-      setMsg(e.message);
+      setErr(e?.message || "Błąd logowania");
     }
   }
 
   return (
-    <main style={{ maxWidth: 500, margin: '40px auto', fontFamily: 'system-ui' }}>
-      <h1>Login</h1>
-      <input placeholder="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <br /><br />
-      <input placeholder="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      <br /><br />
-      <button onClick={submit}>Login</button>
-      <p>{msg}</p>
-      <p><a href="/">Home</a></p>
-    </main>
+    <div className="card">
+      <h2>Logowanie</h2>
+      <p className="muted">Zaloguj się, aby zarządzać zadaniami.</p>
+
+      <form onSubmit={onSubmit} className="row" style={{ marginTop: 10 }}>
+        <input placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input placeholder="Hasło" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button type="submit">Zaloguj</button>
+      </form>
+
+      {err && <p className="error">{err}</p>}
+
+      <div className="hr" />
+      <a href="/register">Nie masz konta? Rejestracja</a>
+    </div>
   );
 }

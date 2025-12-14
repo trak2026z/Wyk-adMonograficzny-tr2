@@ -1,19 +1,26 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 export function getToken() {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem('token');
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("token");
 }
 
-export async function api(path: string, opts: RequestInit = {}) {
+export async function apiFetch(path: string, options: RequestInit = {}) {
   const token = getToken();
-  const headers: any = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  const headers: any = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_URL}${path}`, { ...opts, headers });
+  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+
   if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(txt || `HTTP ${res.status}`);
+    const text = await res.text().catch(() => "");
+    throw new Error(text || `HTTP ${res.status}`);
   }
-  return res.json();
+  const ct = res.headers.get("content-type") || "";
+  if (ct.includes("application/json")) return res.json();
+  return res.text();
 }

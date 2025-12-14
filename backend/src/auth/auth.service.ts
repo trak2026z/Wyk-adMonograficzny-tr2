@@ -1,18 +1,15 @@
 import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
-
-
-
+import * as bcrypt from 'bcrypt';
+import * as jwt from 'jsonwebtoken';
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService, private jwt: JwtService) {}
+  constructor(private prisma: PrismaService) {}
 
   async register(email: string, password: string) {
     const existing = await this.prisma.user.findUnique({ where: { email } });
-    if (existing) throw new BadRequestException('Email already in use');
+    if (existing) throw new BadRequestException('Email already exists');
 
     const hash = await bcrypt.hash(password, 10);
     const user = await this.prisma.user.create({
@@ -20,8 +17,7 @@ export class AuthService {
       select: { id: true, email: true, createdAt: true },
     });
 
-    const token = await this.jwt.signAsync({ sub: user.id, email: user.email });
-    return { user, token };
+    return user;
   }
 
   async login(email: string, password: string) {
@@ -31,7 +27,12 @@ export class AuthService {
     const ok = await bcrypt.compare(password, user.password);
     if (!ok) throw new UnauthorizedException('Invalid credentials');
 
-    const token = await this.jwt.signAsync({ sub: user.id, email: user.email });
-    return { user: { id: user.id, email: user.email }, token };
+    const token = jwt.sign(
+      { sub: user.id, email: user.email },
+      process.env.JWT_SECRET || 'dev_secret_change_me',
+      { expiresIn: '7d' },
+    );
+
+    return { token, email: user.email };
   }
 }
