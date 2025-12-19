@@ -1,17 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { apiFetch } from "./../lib/api";
 import { useRouter } from "next/navigation";
+import { apiFetch, buildQueryString } from "../lib/api";
+
+type TaskStatus = "TODO" | "DOING" | "DONE";
+type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
 
 type Task = {
   id: string;
   title: string;
   description?: string | null;
-  status: "TODO" | "DOING" | "DONE";
+  status: TaskStatus;
   dueDate?: string | null;
   createdAt: string;
-  priority: "LOW" | "MEDIUM" | "HIGH";
+  priority: TaskPriority;
   tags: string[];
   archived: boolean;
 };
@@ -30,51 +33,62 @@ function fmt(dt?: string | null) {
 }
 
 export default function HomePage() {
-  const r = useRouter();
+  const router = useRouter();
+
   const [email, setEmail] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  // create form
+ 
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [description, setDescription] = useState("");
-  const [priority, setPriority] = useState<"LOW" | "MEDIUM" | "HIGH">("MEDIUM");
+  const [priority, setPriority] = useState<TaskPriority>("MEDIUM");
   const [tags, setTags] = useState("");
 
-  // filters
+
   const [q, setQ] = useState("");
   const [fStatus, setFStatus] = useState<string>("");
   const [fPriority, setFPriority] = useState<string>("");
   const [fArchived, setFArchived] = useState<string>("false");
-  const [sort, setSort] = useState<string>("createdAt");
+  const [sort, setSort] = useState<string>("priority");
   const [order, setOrder] = useState<"asc" | "desc">("desc");
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
-  const unreadCount = useMemo(() => notifications.filter((n) => !n.readAt).length, [notifications]);
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.readAt).length,
+    [notifications]
+  );
 
   function logout() {
     localStorage.removeItem("token");
     localStorage.removeItem("email");
-    r.push("/login");
+    router.push("/login");
   }
 
   async function loadAll() {
     setErr(null);
     try {
-      const qs = new URLSearchParams();
-      if (q) qs.set("q", q);
-      if (fStatus) qs.set("status", fStatus);
-      if (fPriority) qs.set("priority", fPriority);
-      if (fArchived) qs.set("archived", fArchived);
-      if (sort) qs.set("sort", sort);
-      if (order) qs.set("order", order);
+      const query = buildQueryString({
+        q,
+        status: fStatus || undefined,
+        priority: fPriority || undefined,
+        archived: fArchived,
+        sort,
+        order,
+      });
 
-      const t = await apiFetch(`/tasks?${qs.toString()}`);
-      const n = await apiFetch(`/notifications`);
-      setTasks(t);
-      setNotifications(n);
+      const tasksRes = await apiFetch(`/tasks${query}`);
+      if (!tasksRes.ok) throw new Error(await tasksRes.text());
+      const tasksData = (await tasksRes.json()) as Task[];
+
+      const notifRes = await apiFetch("/notifications");
+      if (!notifRes.ok) throw new Error(await notifRes.text());
+      const notifData = (await notifRes.json()) as Notification[];
+
+      setTasks(tasksData);
+      setNotifications(notifData);
     } catch (e: any) {
       setErr(e?.message || "Błąd pobierania danych");
     }
@@ -88,7 +102,7 @@ export default function HomePage() {
         .map((x) => x.trim())
         .filter(Boolean);
 
-      await apiFetch(`/tasks`, {
+      const res = await apiFetch("/tasks", {
         method: "POST",
         body: JSON.stringify({
           title,
@@ -98,6 +112,8 @@ export default function HomePage() {
           tags: tagArr,
         }),
       });
+
+      if (!res.ok) throw new Error(await res.text());
 
       setTitle("");
       setDescription("");
@@ -111,10 +127,14 @@ export default function HomePage() {
     }
   }
 
-  async function setStatus(id: string, status: Task["status"]) {
+  async function setStatus(id: string, status: TaskStatus) {
     setErr(null);
     try {
-      await apiFetch(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      const res = await apiFetch(`/tasks/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error(await res.text());
       await loadAll();
     } catch (e: any) {
       setErr(e?.message || "Błąd zmiany statusu");
@@ -125,7 +145,8 @@ export default function HomePage() {
     setErr(null);
     try {
       const path = t.archived ? `/tasks/${t.id}/unarchive` : `/tasks/${t.id}/archive`;
-      await apiFetch(path, { method: "PATCH" });
+      const res = await apiFetch(path, { method: "PATCH" });
+      if (!res.ok) throw new Error(await res.text());
       await loadAll();
     } catch (e: any) {
       setErr(e?.message || "Błąd archiwizacji");
@@ -135,7 +156,8 @@ export default function HomePage() {
   async function removeTask(id: string) {
     setErr(null);
     try {
-      await apiFetch(`/tasks/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/tasks/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(await res.text());
       await loadAll();
     } catch (e: any) {
       setErr(e?.message || "Błąd usuwania");
@@ -145,7 +167,8 @@ export default function HomePage() {
   async function markRead(id: string) {
     setErr(null);
     try {
-      await apiFetch(`/notifications/${id}/read`, { method: "PATCH" });
+      const res = await apiFetch(`/notifications/${id}/read`, { method: "PATCH" });
+      if (!res.ok) throw new Error(await res.text());
       await loadAll();
     } catch (e: any) {
       setErr(e?.message || "Błąd oznaczania jako przeczytane");
@@ -155,152 +178,236 @@ export default function HomePage() {
   useEffect(() => {
     const token = localStorage.getItem("token");
     const em = localStorage.getItem("email");
-    if (!token) r.push("/login");
+    if (!token) router.push("/login");
     setEmail(em);
     loadAll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+   
   }, []);
 
   return (
-    <>
+    <div className="page-root">
+      {}
       <div className="nav">
         <div className="brand">StudyMate</div>
         <div className="navRight">
           <span className="badge">{email || "zalogowany"}</span>
           <span className="badge">Nieprzeczytane: {unreadCount}</span>
-          <button className="btnGhost" onClick={() => r.push("/register")}>Register</button>
-          <button className="btnGhost" onClick={() => r.push("/login")}>Login</button>
-          <button className="btnDanger" onClick={logout}>Wyloguj</button>
-        </div>
-      </div>
-
-      {err && <div className="card"><p className="error">{err}</p></div>}
-
-      <div className="card">
-        <h3>Nowe zadanie</h3>
-        <div className="row" style={{ marginTop: 10 }}>
-          <input placeholder="Tytuł" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <input type="datetime-local" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          <select value={priority} onChange={(e) => setPriority(e.target.value as any)}>
-            <option value="LOW">LOW</option>
-            <option value="MEDIUM">MEDIUM</option>
-            <option value="HIGH">HIGH</option>
-          </select>
-          <button onClick={createTask} disabled={!title.trim()}>
-            Dodaj
+          <button className="btnGhost" onClick={() => router.push("/register")}>
+            Register
+          </button>
+          <button className="btnGhost" onClick={() => router.push("/login")}>
+            Login
+          </button>
+          <button className="btnDanger" onClick={logout}>
+            Wyloguj
           </button>
         </div>
-        <div className="row" style={{ marginTop: 10 }}>
-          <input placeholder="Tagi: np. uczelnia, projekt, pilne" value={tags} onChange={(e) => setTags(e.target.value)} />
-          <textarea placeholder="Opis (opcjonalnie)" value={description} onChange={(e) => setDescription(e.target.value)} />
-        </div>
       </div>
 
-      <div className="card">
-        <h3>Filtry</h3>
-        <div className="row" style={{ marginTop: 10 }}>
-          <input placeholder="Szukaj (q)..." value={q} onChange={(e) => setQ(e.target.value)} />
-          <select value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
-            <option value="">Status: wszystkie</option>
-            <option value="TODO">TODO</option>
-            <option value="DOING">DOING</option>
-            <option value="DONE">DONE</option>
-          </select>
-          <select value={fPriority} onChange={(e) => setFPriority(e.target.value)}>
-            <option value="">Priorytet: wszystkie</option>
-            <option value="LOW">LOW</option>
-            <option value="MEDIUM">MEDIUM</option>
-            <option value="HIGH">HIGH</option>
-          </select>
-          <select value={fArchived} onChange={(e) => setFArchived(e.target.value)}>
-            <option value="false">Tylko aktywne</option>
-            <option value="true">Tylko archiwalne</option>
-          </select>
-        </div>
-        <div className="row" style={{ marginTop: 10 }}>
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            <option value="createdAt">Sort: createdAt</option>
-            <option value="dueDate">Sort: dueDate</option>
-            <option value="priority">Sort: priority</option>
-          </select>
-          <select value={order} onChange={(e) => setOrder(e.target.value as any)}>
-            <option value="desc">Order: desc</option>
-            <option value="asc">Order: asc</option>
-          </select>
-          <button onClick={loadAll}>Zastosuj</button>
-        </div>
-      </div>
+      <main className="main">
+        {err && (
+          <div className="card card-error">
+            <p>{err}</p>
+          </div>
+        )}
 
-      <div className="card">
-        <h3>Zadania</h3>
-        <ul className="list" style={{ marginTop: 10 }}>
+        {}
+        <section className="card">
+          <h2>Nowe zadanie</h2>
+          <div className="grid2">
+            <input
+              className="input"
+              placeholder="Tytuł"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <input
+              className="input"
+              type="datetime-local"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+            />
+          </div>
+          <div className="grid2">
+            <select
+              className="input"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as TaskPriority)}
+            >
+              <option value="LOW">LOW</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="HIGH">HIGH</option>
+            </select>
+            <button className="btnPrimary" onClick={createTask} disabled={!title}>
+              Dodaj
+            </button>
+          </div>
+          <textarea
+            className="input"
+            placeholder="Opis (opcjonalnie)"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          <input
+            className="input"
+            placeholder="Tagi: np. uczelnia, projekt, pilne"
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+          />
+        </section>
+
+        {}
+        <section className="card">
+          <h2>Filtry</h2>
+          <div className="grid4">
+            <input
+              className="input"
+              placeholder="Szukaj (q)..."
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <select
+              className="input"
+              value={fStatus}
+              onChange={(e) => setFStatus(e.target.value)}
+            >
+              <option value="">Status: wszystkie</option>
+              <option value="TODO">TODO</option>
+              <option value="DOING">DOING</option>
+              <option value="DONE">DONE</option>
+            </select>
+            <select
+              className="input"
+              value={fPriority}
+              onChange={(e) => setFPriority(e.target.value)}
+            >
+              <option value="">Priorytet: wszystkie</option>
+              <option value="LOW">LOW</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="HIGH">HIGH</option>
+            </select>
+            <select
+              className="input"
+              value={fArchived}
+              onChange={(e) => setFArchived(e.target.value)}
+            >
+              <option value="false">Tylko aktywne</option>
+              <option value="true">Tylko archiwalne</option>
+              <option value="">Wszystkie</option>
+            </select>
+          </div>
+          <div className="grid3">
+            <select
+              className="input"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="priority">Sort: priority</option>
+              <option value="createdAt">Sort: createdAt</option>
+              <option value="dueDate">Sort: dueDate</option>
+            </select>
+            <select
+              className="input"
+              value={order}
+              onChange={(e) => setOrder(e.target.value as "asc" | "desc")}
+            >
+              <option value="desc">Order: desc</option>
+              <option value="asc">Order: asc</option>
+            </select>
+            <button className="btnPrimary" onClick={loadAll}>
+              Zastosuj
+            </button>
+          </div>
+        </section>
+
+        {}
+        <section className="card">
+          <h2>Zadania</h2>
+          {tasks.length === 0 && <p>Brak zadań.</p>}
           {tasks.map((t) => (
-            <li className="item" key={t.id}>
-              <div className="itemTop">
-                <div>
-                  <div className="itemTitle">{t.title}</div>
-                  <div className="muted">
-                    due: {fmt(t.dueDate)} • created: {fmt(t.createdAt)}
+            <div key={t.id} className="taskRow">
+              <div className="taskMain">
+                <div className="taskTitle">{t.title}</div>
+                <div className="taskMeta">
+                  due: {fmt(t.dueDate)} | created: {fmt(t.createdAt)}
+                </div>
+                {t.description && (
+                  <div className="taskDesc">{t.description}</div>
+                )}
+                {t.tags?.length > 0 && (
+                  <div className="taskTags">
+                    {t.tags.map((tag) => (
+                      <span key={tag} className="tag">
+                        {tag}
+                      </span>
+                    ))}
                   </div>
+                )}
+              </div>
+              <div className="taskControls">
+                <div className="taskBadges">
+                  <span className="badgeStatus">{t.status}</span>
+                  <span className="badgePriority">{t.priority}</span>
+                  <span className="badgeArch">{t.archived ? "ARCHIVE" : "ACTIVE"}</span>
                 </div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                  <span className={`badge ${t.status.toLowerCase()}`}>{t.status}</span>
-                  <span className={`badge ${t.priority === "HIGH" ? "high" : t.priority === "LOW" ? "low" : "med"}`}>
-                    {t.priority}
-                  </span>
-                  <span className="badge">{t.archived ? "ARCHIVED" : "ACTIVE"}</span>
+                <div className="taskButtons">
+                  <button
+                    className="btnSmall"
+                    onClick={() => setStatus(t.id, "TODO")}
+                  >
+                    TODO
+                  </button>
+                  <button
+                    className="btnSmall"
+                    onClick={() => setStatus(t.id, "DOING")}
+                  >
+                    DOING
+                  </button>
+                  <button
+                    className="btnSmall"
+                    onClick={() => setStatus(t.id, "DONE")}
+                  >
+                    DONE
+                  </button>
+                  <button className="btnSmall" onClick={() => toggleArchive(t)}>
+                    {t.archived ? "Przywróć" : "Archiwizuj"}
+                  </button>
+                  <button
+                    className="btnDangerSmall"
+                    onClick={() => removeTask(t.id)}
+                  >
+                    Usuń
+                  </button>
                 </div>
               </div>
-
-              {t.description && <p className="muted" style={{ marginTop: 8 }}>{t.description}</p>}
-
-              {t.tags?.length > 0 && (
-                <div className="pills">
-                  {t.tags.map((x, idx) => (
-                    <span key={idx} className="tag">#{x}</span>
-                  ))}
-                </div>
-              )}
-
-              <div className="row" style={{ marginTop: 10 }}>
-                <button onClick={() => setStatus(t.id, "TODO")}>TODO</button>
-                <button onClick={() => setStatus(t.id, "DOING")}>DOING</button>
-                <button onClick={() => setStatus(t.id, "DONE")}>DONE</button>
-                <button className="btnGhost" onClick={() => toggleArchive(t)}>
-                  {t.archived ? "Przywróć" : "Archiwizuj"}
-                </button>
-                <button className="btnDanger" onClick={() => removeTask(t.id)}>Usuń</button>
-              </div>
-            </li>
+            </div>
           ))}
-          {tasks.length === 0 && <p className="muted">Brak zadań dla wybranych filtrów.</p>}
-        </ul>
-      </div>
+        </section>
 
-      <div className="card">
-        <h3>Powiadomienia</h3>
-        <ul className="list" style={{ marginTop: 10 }}>
+        {}
+        <section className="card">
+          <h2>Powiadomienia</h2>
+          {notifications.length === 0 && <p>Brak powiadomień.</p>}
           {notifications.map((n) => (
-            <li className="item" key={n.id}>
-              <div className="itemTop">
-                <div>
-                  <div className="itemTitle">{n.message}</div>
-                  <div className="muted">{fmt(n.createdAt)}</div>
-                </div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <span className="badge">{n.readAt ? "READ" : "UNREAD"}</span>
-                  {!n.readAt && (
-                    <button className="btnGhost" onClick={() => markRead(n.id)}>
-                      Oznacz jako przeczytane
-                    </button>
-                  )}
-                </div>
+            <div key={n.id} className="notifRow">
+              <div>
+                <div className="notifMsg">{n.message}</div>
+                <div className="notifMeta">[{fmt(n.createdAt)}]</div>
               </div>
-            </li>
+              <div>
+                {!n.readAt && (
+                  <button
+                    className="btnSmall"
+                    onClick={() => markRead(n.id)}
+                  >
+                    Oznacz jako przeczytane
+                  </button>
+                )}
+              </div>
+            </div>
           ))}
-          {notifications.length === 0 && <p className="muted">Brak powiadomień.</p>}
-        </ul>
-      </div>
-    </>
+        </section>
+      </main>
+    </div>
   );
 }

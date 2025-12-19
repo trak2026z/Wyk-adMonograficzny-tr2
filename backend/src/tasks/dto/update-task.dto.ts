@@ -16,7 +16,7 @@ export class UpdateTaskDto {
 
   @IsOptional()
   @IsString()
-  status?: string; // TODO/DOING/DONE
+  status?: string;
 
   @IsOptional()
   @IsEnum(TaskPriority)

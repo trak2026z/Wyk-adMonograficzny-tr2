@@ -116,3 +116,245 @@ button:hover { background: rgba(96,165,250,.28); }
 
 .hr { height: 1px; background: var(--border); margin: 12px 0; }
 .error { color: #fecaca; }
+
+.page-root {
+  min-height: 100vh;
+  padding: 2rem;
+}
+
+.main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.card {
+  background: rgba(6, 12, 24, 0.9);
+  border-radius: 18px;
+  padding: 1.5rem 2rem;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.5);
+}
+
+.card h2 {
+  margin-bottom: 1rem;
+  font-size: 1.4rem;
+}
+
+.nav {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0.75rem 1.5rem;
+  border-radius: 18px;
+  background: rgba(6, 12, 24, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.4rem;
+}
+
+.navRight {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+
+.input {
+  width: 100%;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(12, 18, 32, 0.9);
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.btnPrimary,
+.btnGhost,
+.btnDanger,
+.btnSmall,
+.btnDangerSmall {
+  font-size: 0.85rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.btnPrimary {
+  background: linear-gradient(135deg, #4c6fff, #24d3ff);
+  color: #fff;
+}
+
+.btnGhost {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.btnDanger {
+  background: #8b1c30;
+  color: #fff;
+}
+
+.btnSmall {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.btnDangerSmall {
+  background: #8b1c30;
+  color: #fff;
+}
+
+.btnPrimary:hover,
+.btnGhost:hover,
+.btnDanger:hover,
+.btnSmall:hover,
+.btnDangerSmall:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.4);
+}
+
+
+.grid2 {
+  display: grid;
+  grid-template-columns: 1.7fr 1.1fr;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: 1.2fr 1.2fr auto;
+  gap: 0.75rem;
+}
+
+.grid4 {
+  display: grid;
+  grid-template-columns: 1.4fr 1.1fr 1.1fr 1.1fr;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+
+.badge,
+.badgeStatus,
+.badgePriority,
+.badgeArch,
+.tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.75rem;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.badge {
+  margin-right: 0.4rem;
+}
+
+.taskRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.taskRow:last-child {
+  border-bottom: none;
+}
+
+.taskMain {
+  flex: 1;
+}
+
+.taskTitle {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.taskMeta {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.taskDesc {
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+.taskTags {
+  margin-top: 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.tag {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.taskControls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.taskBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.taskButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.notifRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.notifRow:last-child {
+  border-bottom: none;
+}
+
+.notifMsg {
+  font-size: 0.9rem;
+}
+
+.notifMeta {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.card-error {
+  border: 1px solid #c24141;
+  background: rgba(127, 29, 29, 0.15);
+}
+
+.card-error p {
+  margin: 0;
+}
